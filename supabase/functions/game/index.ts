@@ -96,6 +96,8 @@ export interface RoomState {
   code: string;
   phase: Phase;
   publicLog: boolean;
+  /** 線上局 true（發言自動開咪）；現場局 false（無語音 UI、唔錄音）。舊房冇呢欄 = true。 */
+  voiceEnabled?: boolean;
   players: PlayerState[];
   round: number;
   heads: Head[];
@@ -166,9 +168,9 @@ function startSpeechTimer(s: RoomState) {
   };
 }
 
-export function newRoom(code: string, host: PlayerState): RoomState {
+export function newRoom(code: string, host: PlayerState, voiceEnabled = true): RoomState {
   return {
-    v: 2, code, phase: "lobby", publicLog: false, players: [host],
+    v: 2, code, phase: "lobby", publicLog: false, voiceEnabled, players: [host],
     round: 1, heads: [], firstPlayer: 0, acted: [], current: 0,
     turnStep: "choose", resultLines: [], inverted: false, hiddenHeads: [],
     attacks: [], jiDisabled: false, failRound: {}, lastActor: 0,
@@ -1303,6 +1305,7 @@ export function viewFor(s: RoomState, me: number) {
     code: s.code,
     phase: s.phase,
     publicLog: s.publicLog,
+    voiceEnabled: s.voiceEnabled !== false,
     round: s.round,
     me,
     isHost: myPlayer.isHost,
@@ -1689,11 +1692,12 @@ async function dispatch(env: Env, action: string, args: Args): Promise<unknown> 
     case "createRoom": {
       const name = reqString(args, "name", 1, 12);
       const pin = optPin(args);
+      const voiceEnabled = args.voiceEnabled === undefined ? true : args.voiceEnabled === true;
       for (let attempt = 0; attempt < 10; attempt++) {
         const code = Array.from({ length: 6 }, () =>
           CODE_ALPHABET[Math.floor(Math.random() * CODE_ALPHABET.length)]).join("");
         const { player, token } = await makePlayer(name, pin, true);
-        const state = newRoom(code, player);
+        const state = newRoom(code, player, voiceEnabled);
         if (await insertRoom(env, state)) return okResp(state, 0, token);
       }
       throw new GameError("開唔到房，請再試一次");
