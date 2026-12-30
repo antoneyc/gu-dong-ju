@@ -1438,9 +1438,17 @@ interface Env {
 function getEnv(): Env {
   // deno-lint-ignore no-explicit-any
   const deno = (globalThis as any).Deno;
+  let key = deno?.env.get("SUPABASE_SERVICE_ROLE_KEY") ?? "";
+  if (!key) {
+    // 新版 Supabase project 冇 legacy service_role env，改用 SUPABASE_SECRET_KEYS JSON
+    try {
+      const parsed = JSON.parse(deno?.env.get("SUPABASE_SECRET_KEYS") ?? "{}");
+      key = parsed.default ?? Object.values(parsed)[0] ?? "";
+    } catch { /* ignore */ }
+  }
   return {
     SUPABASE_URL: (deno?.env.get("SUPABASE_URL") ?? "").replace(/\/+$/, ""),
-    SUPABASE_SERVICE_ROLE_KEY: deno?.env.get("SUPABASE_SERVICE_ROLE_KEY") ?? "",
+    SUPABASE_SERVICE_ROLE_KEY: key,
   };
 }
 
@@ -1502,7 +1510,10 @@ async function insertRoom(env: Env, state: RoomState): Promise<boolean> {
     body: JSON.stringify({ code: state.code, state, version: 1 }),
   });
   if (res.status === 409) return false; // 房間碼撞咗，換個再試
-  if (!res.ok) throw new GameError("開唔到房，請再試一次");
+  if (!res.ok) {
+    console.error("insertRoom failed", res.status, await res.text().catch(() => ""));
+    throw new GameError("開唔到房，請再試一次");
+  }
   return true;
 }
 
