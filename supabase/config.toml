@@ -1,0 +1,5 @@
+# Supabase CLI 用（Dashboard 手動部署唔使理呢個檔）
+# verify_jwt = false：玩家身份驗證喺 function 入面用 token/PIN 做，
+# 朋友唔使 Supabase 帳號，開 link 入房就玩得。
+[functions.game]
+verify_jwt = false
